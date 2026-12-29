@@ -1,57 +1,30 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>User Management - Task Manager</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <div class="container">
-        <h1>User Management</h1>
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="flash {{ category }}" role="alert">{{ message }}</div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Username</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for user in users %}
-                    <tr>
-                        <td>{{ user.id }}</td>
-                        <td>{{ user.username }}</td>
-                        <td>{{ user.email }}</td>
-                        <td><span class="role-badge {{ user.role }}">{{ user.role }}</span></td>
-                        <td>
-                            <form class="role-form" method="post" action="{{ url_for('update_user_role', user_id=user.id) }}">
-                                <select name="role" aria-label="Role for {{ user.username }}">
-                                    <option value="user" {% if user.role == 'user' %}selected{% endif %}>User</option>
-                                    <option value="student" {% if user.role == 'student' %}selected{% endif %}>Student</option>
-                                    <option value="warden" {% if user.role == 'warden' %}selected{% endif %}>Warden</option>
-                                    <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
-                                </select>
-                                <button type="submit">Update Role</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        <p><a href="{{ url_for('home') }}">Back to Home</a></p>
+{% extends 'base.html' %}
+{% block title %}User Management{% endblock %}
+{% block content %}
+<div class="container">
+    <h1>User Management</h1>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Action</th></tr></thead>
+            <tbody>
+            {% for user in users %}
+            <tr>
+                <td>{{ user.id }}</td><td>{{ user.username }}</td><td>{{ user.email }}</td>
+                <td><span class="role-badge {{ user.role }}">{{ user.role }}</span></td>
+                <td>
+                    <form class="role-form" method="post" action="{{ url_for('users.update_user_role', user_id=user.id) }}">
+                        <select name="role" aria-label="Role for {{ user.username }}">
+                            {% for value in ['user', 'student', 'warden', 'admin'] %}
+                            <option value="{{ value }}" {% if user.role == value %}selected{% endif %}>{{ value|capitalize }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit">Update Role</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
     </div>
-</body>
-</html>
+</div>
+{% endblock %}

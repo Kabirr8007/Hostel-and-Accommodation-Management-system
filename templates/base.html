@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Hostel Management{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="{{ url_for('home') }}">Hostel Management</a>
+        <nav class="nav-links" aria-label="Main navigation">
+            {% if session.user_id %}
+            <a href="{{ url_for('dashboard.dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('rooms.rooms') }}">Rooms</a>
+            <a href="{{ url_for('complaints.complaints') }}">Complaints</a>
+            <a href="{{ url_for('users.profile') }}">Profile</a>
+            {% if session.role in ['admin', 'warden'] %}
+            <a href="{{ url_for('rooms.new_room') }}">Add Room</a>
+            {% endif %}
+            {% if session.role == 'admin' %}
+            <a href="{{ url_for('users.admin_users') }}">Manage Users</a>
+            {% endif %}
+            <a href="{{ url_for('auth.logout') }}">Logout</a>
+            {% else %}
+            <a href="{{ url_for('auth.login') }}">Login</a>
+            <a href="{{ url_for('auth.register') }}">Register</a>
+            {% endif %}
+        </nav>
+    </header>
+    <main>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}" role="alert">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">Hostel Management System</footer>
+</body>
+</html>

@@ -1,67 +1,51 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ action_label }} - Hostel Management</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <div class="container auth-container">
-        <h1>{{ action_label }}</h1>
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="flash {{ category }}" role="alert">{{ message }}</div>
+{% extends 'base.html' %}
+{% block title %}{{ action_label }}{% endblock %}
+{% block content %}
+<div class="container auth-container">
+    <h1>{{ action_label }}</h1>
+    <form method="post" action="{{ action }}">
+        <div class="form-group">
+            <label for="room_number">Room Number</label>
+            <input type="text" id="room_number" name="room_number" value="{{ room.room_number if room else '' }}" required>
+        </div>
+        <div class="form-group">
+            <label for="block">Block</label>
+            <select id="block" name="block">
+                {% for value, label in [('A','Block A'), ('B','Block B'), ('C','Block C')] %}
+                <option value="{{ value }}" {% if room and room.block == value %}selected{% elif not room and value == 'A' %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
-            {% endif %}
-        {% endwith %}
-
-        <form method="post" action="{{ action }}">
-            <div class="form-group">
-                <label for="room_number">Room Number</label>
-                <input type="text" id="room_number" name="room_number" value="{{ room.room_number if room else '' }}" required>
-            </div>
-            <div class="form-group">
-                <label for="block">Block</label>
-                <select id="block" name="block">
-                    {% for value, label in [('A', 'Block A'), ('B', 'Block B'), ('C', 'Block C')] %}
-                    <option value="{{ value }}" {% if room and room.block == value %}selected{% elif not room and value == 'A' %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="room_type">Room Type</label>
-                <select id="room_type" name="room_type">
-                    {% for value in ['Single', 'Double', 'Triple'] %}
-                    <option value="{{ value }}" {% if room and room.room_type == value %}selected{% elif not room and value == 'Single' %}selected{% endif %}>{{ value }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="capacity">Capacity</label>
-                <input type="number" id="capacity" name="capacity" min="1" value="{{ room.capacity if room else 1 }}" required>
-            </div>
-            <div class="form-group">
-                <label for="status">Status</label>
-                <select id="status" name="status">
-                    {% for value in ['Available', 'Full', 'Maintenance'] %}
-                    <option value="{{ value }}" {% if room and room.status == value %}selected{% elif not room and value == 'Available' %}selected{% endif %}>{{ value }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="assigned_student_id">Assigned Student</label>
-                <select id="assigned_student_id" name="assigned_student_id">
-                    <option value="">Unassigned</option>
-                    {% for student in students %}
-                    <option value="{{ student.id }}" {% if room and room.assigned_student_id == student.id %}selected{% endif %}>{{ student.username }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <button type="submit">{{ action_label }}</button>
-        </form>
-        <p><a href="{{ url_for('rooms') }}">Back to Rooms</a></p>
-    </div>
-</body>
-</html>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="room_type">Room Type</label>
+            <select id="room_type" name="room_type">
+                {% for value in ['Single','Double','Triple'] %}
+                <option value="{{ value }}" {% if room and room.room_type == value %}selected{% elif not room and value == 'Single' %}selected{% endif %}>{{ value }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="capacity">Capacity</label>
+            <input type="number" id="capacity" name="capacity" min="1" value="{{ room.capacity if room else 1 }}" required>
+        </div>
+        <div class="form-group">
+            <label for="status">Status</label>
+            <select id="status" name="status">
+                {% for value in ['Available','Full','Maintenance'] %}
+                <option value="{{ value }}" {% if room and room.status == value %}selected{% elif not room and value == 'Available' %}selected{% endif %}>{{ value }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="assigned_student_id">Assigned Student</label>
+            <select id="assigned_student_id" name="assigned_student_id">
+                <option value="">Unassigned</option>
+                {% for student in students %}
+                <option value="{{ student.id }}" {% if room and room.assigned_student_id == student.id %}selected{% endif %}>{{ student.username }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit">{{ action_label }}</button>
+    </form>
+</div>
+{% endblock %}

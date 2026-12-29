@@ -1,35 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Task Manager</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <div class="container">
-        <h1>Task Manager</h1>
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="flash {{ category }}" role="alert">{{ message }}</div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-        {% if session.user_id %}
-            <p>Welcome, {{ session.username }}.</p>
-            <nav class="nav-links">
-                <a href="{{ url_for('dashboard') }}">Dashboard</a>
-                <a href="{{ url_for('profile') }}">My Profile</a>
-                <a href="{{ url_for('rooms') }}">Rooms</a>
-                <a href="{{ url_for('complaints') }}">Complaints</a>
-                {% if session.role == 'admin' %}
-                    <a href="{{ url_for('admin_users') }}">Manage Users</a>
-                {% endif %}
-                <a href="{{ url_for('logout') }}">Logout</a>
-            </nav>
-        {% else %}
-            <p><a href="{{ url_for('login') }}">Log in</a> or <a href="{{ url_for('register') }}">register</a>.</p>
-        {% endif %}
+{% extends 'base.html' %}
+{% block title %}Hostel Management{% endblock %}
+{% block content %}
+<div class="container">
+    <h1>Hostel Management System</h1>
+    {% if session.user_id %}
+    <p>Welcome, {{ session.username }}.</p>
+    <div class="nav-links">
+        <a href="{{ url_for('dashboard.dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('rooms.rooms') }}">Rooms</a>
+        <a href="{{ url_for('complaints.complaints') }}">Complaints</a>
     </div>
-</body>
-</html>
+    {% else %}
+    <p><a href="{{ url_for('auth.login') }}">Log in</a> or <a href="{{ url_for('auth.register') }}">register</a>.</p>
+    {% endif %}
+</div>
+{% endblock %}
