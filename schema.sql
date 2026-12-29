@@ -16,3 +16,15 @@ CREATE TABLE IF NOT EXISTS tasks (
     assigned_to INTEGER,
     FOREIGN KEY (assigned_to) REFERENCES users (id)
 );
+
+CREATE TABLE IF NOT EXISTS rooms (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_number TEXT UNIQUE NOT NULL,
+    block TEXT NOT NULL,
+    room_type TEXT NOT NULL,
+    capacity INTEGER NOT NULL,
+    occupied_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Available',
+    assigned_student_id INTEGER,
+    FOREIGN KEY (assigned_student_id) REFERENCES users (id)
+);
