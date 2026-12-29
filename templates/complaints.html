@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complaints - Hostel Management</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Complaints & Maintenance</h1>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}" role="alert">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% if session.role in ['student', 'user'] %}
+        <section class="complaint-submit">
+            <h2>Submit a Complaint</h2>
+            <form method="post" action="{{ url_for('new_complaint') }}">
+                <div class="filter-grid">
+                    <div class="form-group">
+                        <label for="room_number">Room Number</label>
+                        <input type="text" id="room_number" name="room_number" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="category">Category</label>
+                        <select id="category" name="category" required>
+                            {% for value in categories %}
+                            <option value="{{ value }}">{{ value }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="priority">Priority</label>
+                        <select id="priority" name="priority" required>
+                            {% for value in priorities %}
+                            <option value="{{ value }}" {% if value == 'Medium' %}selected{% endif %}>{{ value }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="description">Description</label>
+                    <textarea id="description" name="description" rows="4" required></textarea>
+                </div>
+                <button type="submit">Submit Complaint</button>
+            </form>
+        </section>
+        {% endif %}
+
+        <form class="filter-bar" method="get" action="{{ url_for('complaints') }}">
+            <div class="form-group">
+                <label for="q">Keyword</label>
+                <input type="text" id="q" name="q" value="{{ q }}" placeholder="Room or description">
+            </div>
+            <div class="form-group">
+                <label for="filter-category">Category</label>
+                <select id="filter-category" name="category">
+                    <option value="">All Categories</option>
+                    {% for value in categories %}
+                    <option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ value }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filter-status">Status</label>
+                <select id="filter-status" name="status">
+                    <option value="">All Statuses</option>
+                    {% for value in statuses %}
+                    <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ value }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filter-priority">Priority</label>
+                <select id="filter-priority" name="priority">
+                    <option value="">All Priorities</option>
+                    {% for value in priorities %}
+                    <option value="{{ value }}" {% if priority == value %}selected{% endif %}>{{ value }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit">Filter</button>
+            <a class="reset-link" href="{{ url_for('complaints') }}">Reset</a>
+        </form>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        {% if session.role in ['admin', 'warden'] %}<th>Student</th>{% endif %}
+                        <th>Room</th>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        {% if session.role in ['admin', 'warden'] %}<th>Action</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for complaint in complaints %}
+                    <tr>
+                        <td>{{ complaint.id }}</td>
+                        {% if session.role in ['admin', 'warden'] %}<td>{{ complaint.student_username }}</td>{% endif %}
+                        <td>{{ complaint.room_number }}</td>
+                        <td>{{ complaint.category }}</td>
+                        <td>{{ complaint.description }}</td>
+                        <td><span class="complaint-badge priority-{{ complaint.priority|lower }}">{{ complaint.priority }}</span></td>
+                        <td><span class="complaint-badge status-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status }}</span></td>
+                        <td>{{ complaint.created_at }}</td>
+                        {% if session.role in ['admin', 'warden'] %}
+                        <td>
+                            {% if complaint.status == 'Open' %}
+                            <form method="post" action="{{ url_for('update_complaint_status', complaint_id=complaint.id) }}">
+                                <input type="hidden" name="status" value="In Progress">
+                                <button type="submit">Start</button>
+                            </form>
+                            {% elif complaint.status == 'In Progress' %}
+                            <form method="post" action="{{ url_for('update_complaint_status', complaint_id=complaint.id) }}">
+                                <input type="hidden" name="status" value="Resolved">
+                                <button type="submit">Resolve</button>
+                            </form>
+                            {% else %}
+                            Resolved
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="{% if session.role in ['admin', 'warden'] %}9{% else %}7{% endif %}">No complaints match your filters.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p><a href="{{ url_for('home') }}">Back to Home</a></p>
+    </div>
+</body>
+</html>

@@ -145,6 +145,144 @@ select {
     color: #9a3412;
 }
 
+.filter-bar {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    margin: 20px 0;
+    padding: 16px;
+    background: #f8fafc;
+    border-radius: 6px;
+}
+
+.filter-bar .form-group {
+    flex: 1 1 150px;
+    margin-bottom: 0;
+}
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+}
+
+.complaint-submit {
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #ddd;
+}
+
+.reset-link {
+    padding: 10px 12px;
+}
+
+.complaint-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: bold;
+}
+
+.complaint-badge.priority-high {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.complaint-badge.priority-medium {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.complaint-badge.priority-low {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.complaint-badge.status-open {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.complaint-badge.status-in-progress {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.complaint-badge.status-resolved {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.dashboard-container {
+    max-width: 1100px;
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.summary-card {
+    padding: 18px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border-left: 5px solid #2563eb;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.summary-card.available-card {
+    border-left-color: #16a34a;
+}
+
+.summary-card.full-card {
+    border-left-color: #dc2626;
+}
+
+.summary-card.maintenance-card {
+    border-left-color: #ea580c;
+}
+
+.summary-card.danger-card {
+    border-left-color: #dc2626;
+}
+
+.summary-card strong {
+    display: block;
+    margin-top: 8px;
+    font-size: 1.8rem;
+}
+
+.summary-label {
+    color: #475569;
+    font-size: 0.9rem;
+}
+
+.occupancy-section {
+    margin-bottom: 28px;
+}
+
+.progress-track {
+    width: 100%;
+    height: 22px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e2e8f0;
+}
+
+.progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #2563eb;
+}
+
+.inline-form {
+    display: inline;
+}
+
 .flash {
     margin-bottom: 16px;
     padding: 12px;

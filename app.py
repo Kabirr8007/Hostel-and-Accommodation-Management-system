@@ -94,6 +94,50 @@ def seed_dummy_data():
             'status, assigned_student_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
             room,
         )
+    dummy_complaints = [
+        (
+            student1['id'],
+            'A101',
+            'Electrical',
+            'Power socket near the desk is not working.',
+            'High',
+            'Open',
+            '2026-12-28 09:15:00',
+        ),
+        (
+            student1['id'],
+            'A101',
+            'Wi-Fi',
+            'Wi-Fi disconnects frequently in the room.',
+            'Medium',
+            'In Progress',
+            '2026-12-27 18:30:00',
+        ),
+        (
+            student2['id'],
+            'A102',
+            'Cleaning',
+            'Common bathroom needs cleaning.',
+            'Low',
+            'Resolved',
+            '2026-12-26 11:00:00',
+        ),
+    ]
+    for complaint in dummy_complaints:
+        exists = conn.execute(
+            'SELECT id FROM complaints '
+            'WHERE student_id = ? AND room_number = ? '
+            'AND description = ?',
+            (complaint[0], complaint[1], complaint[3]),
+        ).fetchone()
+        if exists is None:
+            conn.execute(
+                'INSERT INTO complaints '
+                '(student_id, room_number, category, description, '
+                'priority, status, created_at) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?)',
+                complaint,
+            )
     conn.commit()
     conn.close()
 
@@ -181,6 +225,35 @@ def validate_room_form():
         'capacity': capacity,
         'status': status_value,
         'assigned_student_id': assigned_student_id,
+    }, None
+
+
+def validate_complaint_form():
+    room_number = request.form.get('room_number', '').strip()
+    category = request.form.get('category', '')
+    description = request.form.get('description', '').strip()
+    priority = request.form.get('priority', '')
+
+    if not room_number:
+        return None, 'Room number is required.'
+    if category not in (
+        'Electrical',
+        'Plumbing',
+        'Wi-Fi',
+        'Cleaning',
+        'Other',
+    ):
+        return None, 'Invalid category selected.'
+    if not description:
+        return None, 'Description is required.'
+    if priority not in ('High', 'Medium', 'Low'):
+        return None, 'Invalid priority selected.'
+
+    return {
+        'room_number': room_number,
+        'category': category,
+        'description': description,
+        'priority': priority,
     }, None
 
 
@@ -597,6 +670,228 @@ def delete_room(room_id):
     conn.close()
     flash('Room deleted successfully.', 'success')
     return redirect(url_for('rooms'))
+
+
+@app.route('/dashboard')
+@login_required
+def dashboard():
+    conn = get_db()
+    role = session.get('role')
+    student_like = role in ('user', 'student')
+
+    if student_like:
+        assigned_room = conn.execute(
+            'SELECT r.room_number, r.block, r.room_type, r.capacity, '
+            'r.occupied_count, r.status FROM rooms r '
+            'WHERE r.assigned_student_id = ?',
+            (session['user_id'],),
+        ).fetchone()
+        own_complaints = conn.execute(
+            'SELECT COUNT(*) AS total, '
+            'SUM(CASE WHEN status != ? THEN 1 ELSE 0 END) AS unresolved, '
+            'SUM(CASE WHEN priority = ? AND status != ? THEN 1 ELSE 0 END) '
+            'AS high_unresolved FROM complaints WHERE student_id = ?',
+            ('Resolved', 'High', 'Resolved', session['user_id']),
+        ).fetchone()
+        metrics = {
+            'assigned_room': (
+                assigned_room['room_number'] if assigned_room else 'Unassigned'
+            ),
+            'room_status': (
+                assigned_room['status'] if assigned_room else 'N/A'
+            ),
+            'own_complaints': own_complaints['total'] or 0,
+            'open_complaints': own_complaints['unresolved'] or 0,
+            'high_unresolved': own_complaints['high_unresolved'] or 0,
+        }
+        recent = conn.execute(
+            'SELECT id, room_number, category, description, priority, '
+            'status, created_at FROM complaints '
+            'WHERE student_id = ? AND status != ? '
+            'ORDER BY created_at DESC, id DESC LIMIT 5',
+            (session['user_id'], 'Resolved'),
+        ).fetchall()
+        occupancy_percent = 0
+        occupancy_capacity = 0
+        occupancy_count = 0
+    else:
+        room_metrics = conn.execute(
+            'SELECT COUNT(*) AS total_rooms, '
+            'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS available, '
+            'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS full, '
+            'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS maintenance, '
+            'COALESCE(SUM(occupied_count), 0) AS occupied_count, '
+            'COALESCE(SUM(capacity), 0) AS total_capacity '
+            'FROM rooms',
+            ('Available', 'Full', 'Maintenance'),
+        ).fetchone()
+        complaint_metrics = conn.execute(
+            'SELECT '
+            'SUM(CASE WHEN status != ? THEN 1 ELSE 0 END) AS unresolved, '
+            'SUM(CASE WHEN priority = ? AND status != ? THEN 1 ELSE 0 END) '
+            'AS high_unresolved FROM complaints',
+            ('Resolved', 'High', 'Resolved'),
+        ).fetchone()
+        metrics = {
+            'total_rooms': room_metrics['total_rooms'] or 0,
+            'available': room_metrics['available'] or 0,
+            'full': room_metrics['full'] or 0,
+            'maintenance': room_metrics['maintenance'] or 0,
+            'open_complaints': complaint_metrics['unresolved'] or 0,
+            'high_unresolved': complaint_metrics['high_unresolved'] or 0,
+        }
+        occupancy_count = room_metrics['occupied_count'] or 0
+        occupancy_capacity = room_metrics['total_capacity'] or 0
+        occupancy_percent = (
+            (occupancy_count / occupancy_capacity * 100)
+            if occupancy_capacity else 0
+        )
+        recent = conn.execute(
+            'SELECT c.id, c.room_number, c.category, c.description, '
+            'c.priority, c.status, c.created_at, u.username '
+            'FROM complaints c LEFT JOIN users u ON c.student_id = u.id '
+            'WHERE c.status != ? '
+            'ORDER BY c.created_at DESC, c.id DESC LIMIT 5',
+            ('Resolved',),
+        ).fetchall()
+
+    conn.close()
+    return render_template(
+        'dashboard.html',
+        student_like=student_like,
+        metrics=metrics,
+        recent=recent,
+        occupancy_percent=round(occupancy_percent, 1),
+        occupancy_count=occupancy_count,
+        occupancy_capacity=occupancy_capacity,
+    )
+
+
+@app.route('/complaints')
+@login_required
+def complaints():
+    q = request.args.get('q', '').strip()
+    category = request.args.get('category', '')
+    status_value = request.args.get('status', '')
+    priority = request.args.get('priority', '')
+
+    categories = ('Electrical', 'Plumbing', 'Wi-Fi', 'Cleaning', 'Other')
+    statuses = ('Open', 'In Progress', 'Resolved')
+    priorities = ('High', 'Medium', 'Low')
+    if category not in categories:
+        category = ''
+    if status_value not in statuses:
+        status_value = ''
+    if priority not in priorities:
+        priority = ''
+
+    where_clauses = []
+    params = []
+    if session.get('role') not in ('admin', 'warden'):
+        where_clauses.append('c.student_id = ?')
+        params.append(session['user_id'])
+    if q:
+        where_clauses.append(
+            '(c.room_number LIKE ? OR c.description LIKE ?)'
+        )
+        params.extend((f'%{q}%', f'%{q}%'))
+    if category:
+        where_clauses.append('c.category = ?')
+        params.append(category)
+    if status_value:
+        where_clauses.append('c.status = ?')
+        params.append(status_value)
+    if priority:
+        where_clauses.append('c.priority = ?')
+        params.append(priority)
+
+    sql = (
+        'SELECT c.id, c.student_id, c.room_number, c.category, '
+        'c.description, c.priority, c.status, c.created_at, '
+        'u.username AS student_username FROM complaints c '
+        'LEFT JOIN users u ON c.student_id = u.id'
+    )
+    if where_clauses:
+        sql += ' WHERE ' + ' AND '.join(where_clauses)
+    sql += ' ORDER BY c.created_at DESC, c.id DESC'
+
+    conn = get_db()
+    complaint_rows = conn.execute(sql, params).fetchall()
+    conn.close()
+    return render_template(
+        'complaints.html',
+        complaints=complaint_rows,
+        q=q,
+        category=category,
+        status=status_value,
+        priority=priority,
+        categories=categories,
+        statuses=statuses,
+        priorities=priorities,
+    )
+
+
+@app.route('/complaints/new', methods=['POST'])
+@login_required
+def new_complaint():
+    if session.get('role') not in ('student', 'user'):
+        abort(403)
+    values, error = validate_complaint_form()
+    if error:
+        flash(error, 'error')
+        return redirect(url_for('complaints'))
+
+    conn = get_db()
+    conn.execute(
+        'INSERT INTO complaints '
+        '(student_id, room_number, category, description, priority, status) '
+        'VALUES (?, ?, ?, ?, ?, ?)',
+        (
+            session['user_id'],
+            values['room_number'],
+            values['category'],
+            values['description'],
+            values['priority'],
+            'Open',
+        ),
+    )
+    conn.commit()
+    conn.close()
+    flash('Complaint submitted successfully.', 'success')
+    return redirect(url_for('complaints'))
+
+
+@app.route('/complaints/<int:complaint_id>/status', methods=['POST'])
+@login_required
+@room_management_required
+def update_complaint_status(complaint_id):
+    new_status = request.form.get('status', '')
+    conn = get_db()
+    complaint = conn.execute(
+        'SELECT id, status FROM complaints WHERE id = ?',
+        (complaint_id,),
+    ).fetchone()
+    if complaint is None:
+        conn.close()
+        abort(404)
+
+    next_status = {
+        'Open': 'In Progress',
+        'In Progress': 'Resolved',
+    }.get(complaint['status'])
+    if next_status is None or new_status != next_status:
+        conn.close()
+        flash('Invalid complaint status transition.', 'error')
+        return redirect(url_for('complaints'))
+
+    conn.execute(
+        'UPDATE complaints SET status = ? WHERE id = ?',
+        (new_status, complaint_id),
+    )
+    conn.commit()
+    conn.close()
+    flash('Complaint status updated.', 'success')
+    return redirect(url_for('complaints'))
 
 
 if __name__ == '__main__':

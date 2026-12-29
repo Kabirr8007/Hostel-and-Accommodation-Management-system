@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Hostel Management</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container dashboard-container">
+        <h1>Hostel Dashboard</h1>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}" role="alert">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="summary-grid">
+            {% if student_like %}
+            <div class="summary-card">
+                <span class="summary-label">Assigned Room</span>
+                <strong>{{ metrics.assigned_room }}</strong>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">Room Status</span>
+                <strong>{{ metrics.room_status }}</strong>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">My Complaints</span>
+                <strong>{{ metrics.own_complaints }}</strong>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">Open / Pending</span>
+                <strong>{{ metrics.open_complaints }}</strong>
+            </div>
+            <div class="summary-card danger-card">
+                <span class="summary-label">High-Priority Unresolved</span>
+                <strong>{{ metrics.high_unresolved }}</strong>
+            </div>
+            {% else %}
+            <div class="summary-card">
+                <span class="summary-label">Total Rooms</span>
+                <strong>{{ metrics.total_rooms }}</strong>
+            </div>
+            <div class="summary-card available-card">
+                <span class="summary-label">Available Rooms</span>
+                <strong>{{ metrics.available }}</strong>
+            </div>
+            <div class="summary-card full-card">
+                <span class="summary-label">Occupied / Full Rooms</span>
+                <strong>{{ metrics.full }}</strong>
+            </div>
+            <div class="summary-card maintenance-card">
+                <span class="summary-label">Under Maintenance</span>
+                <strong>{{ metrics.maintenance }}</strong>
+            </div>
+            <div class="summary-card">
+                <span class="summary-label">Open / Pending Complaints</span>
+                <strong>{{ metrics.open_complaints }}</strong>
+            </div>
+            <div class="summary-card danger-card">
+                <span class="summary-label">High-Priority Unresolved</span>
+                <strong>{{ metrics.high_unresolved }}</strong>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if not student_like %}
+        <section class="occupancy-section">
+            <h2>Occupancy Rate</h2>
+            <p>{{ occupancy_count }} occupied / {{ occupancy_capacity }} total capacity ({{ occupancy_percent }}%)</p>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ occupancy_percent }}">
+                <div class="progress-fill" style="width: {{ occupancy_percent }}%;"></div>
+            </div>
+        </section>
+        {% endif %}
+
+        <h2>Recent Unresolved Complaints</h2>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Room</th>
+                        {% if not student_like %}<th>Student</th>{% endif %}
+                        <th>Category</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for complaint in recent %}
+                    <tr>
+                        <td>{{ complaint.room_number }}</td>
+                        {% if not student_like %}<td>{{ complaint.username }}</td>{% endif %}
+                        <td>{{ complaint.category }}</td>
+                        <td><span class="complaint-badge priority-{{ complaint.priority|lower }}">{{ complaint.priority }}</span></td>
+                        <td><span class="complaint-badge status-{{ complaint.status|lower|replace(' ', '-') }}">{{ complaint.status }}</span></td>
+                        <td>{{ complaint.created_at }}</td>
+                        <td>
+                            <a href="{{ url_for('complaints', q=complaint.description) }}">View</a>
+                            {% if session.role in ['admin', 'warden'] %}
+                            <form class="inline-form" method="post" action="{{ url_for('update_complaint_status', complaint_id=complaint.id) }}">
+                                {% if complaint.status == 'Open' %}
+                                <input type="hidden" name="status" value="In Progress">
+                                <button type="submit">Start</button>
+                                {% elif complaint.status == 'In Progress' %}
+                                <input type="hidden" name="status" value="Resolved">
+                                <button type="submit">Resolve</button>
+                                {% endif %}
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="{% if student_like %}6{% else %}7{% endif %}">No unresolved complaints.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p><a href="{{ url_for('home') }}">Back to Home</a></p>
+    </div>
+</body>
+</html>

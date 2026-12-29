@@ -18,8 +18,10 @@
         {% if session.user_id %}
             <p>Welcome, {{ session.username }}.</p>
             <nav class="nav-links">
+                <a href="{{ url_for('dashboard') }}">Dashboard</a>
                 <a href="{{ url_for('profile') }}">My Profile</a>
                 <a href="{{ url_for('rooms') }}">Rooms</a>
+                <a href="{{ url_for('complaints') }}">Complaints</a>
                 {% if session.role == 'admin' %}
                     <a href="{{ url_for('admin_users') }}">Manage Users</a>
                 {% endif %}

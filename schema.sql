@@ -28,3 +28,15 @@ CREATE TABLE IF NOT EXISTS rooms (
     assigned_student_id INTEGER,
     FOREIGN KEY (assigned_student_id) REFERENCES users (id)
 );
+
+CREATE TABLE IF NOT EXISTS complaints (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL,
+    room_number TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    priority TEXT NOT NULL DEFAULT 'Medium',
+    status TEXT NOT NULL DEFAULT 'Open',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES users (id)
+);
