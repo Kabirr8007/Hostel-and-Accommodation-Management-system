@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Edit Mess Menu{% endblock %}
+{% block content %}
+<div class="container dashboard-container">
+    <h1>Edit Weekly Mess Menu</h1>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Day</th>{% for meal in meals %}<th>{{ meal }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for day in days %}<tr><td>{{ day }}</td>
+        {% for meal in meals %}
+            {% set row = menu.get((day, meal)) %}
+            <td><form method="post" action="{{ url_for('mess.update_menu') }}">
+                <input type="hidden" name="day" value="{{ day }}"><input type="hidden" name="meal" value="{{ meal }}">
+                <textarea name="menu_items" rows="3" required>{{ row.menu_items if row else '' }}</textarea>
+                <button type="submit">Save</button>
+            </form>{% if row %}<small>Updated {{ row.updated_at }}</small>{% endif %}</td>
+        {% endfor %}</tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

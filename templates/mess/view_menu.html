@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Mess Menu{% endblock %}
+{% block content %}
+<div class="container dashboard-container">
+    <h1>Weekly Mess Menu</h1>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Day</th>{% for meal in meals %}<th>{{ meal }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for day in days %}
+        <tr><td>{{ day }}</td>
+        {% for meal in meals %}
+            {% set row = menu.get(day, {}).get(meal) %}
+            <td>{% if row %}
+                {{ row.menu_items }}
+                {% if session.role in ['student','user'] %}
+                <form method="post" action="{{ url_for('mess.rate_menu', menu_id=row.id) }}">
+                    <label>Rating <input type="number" name="rating" min="1" max="5" required></label>
+                    <label>Date <input type="date" name="date" required></label>
+                    <label>Review <textarea name="review" rows="2"></textarea></label>
+                    <button type="submit">Submit Rating</button>
+                </form>
+                {% endif %}
+            {% else %}Menu not updated yet{% endif %}</td>
+        {% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

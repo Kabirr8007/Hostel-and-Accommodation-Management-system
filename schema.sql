@@ -40,3 +40,40 @@ CREATE TABLE IF NOT EXISTS complaints (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (student_id) REFERENCES users (id)
 );
+
+-- Feature 6: Leave / Outpass Requests
+CREATE TABLE IF NOT EXISTS leave_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL,
+    from_date TEXT NOT NULL,
+    to_date TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Pending', -- Pending, Approved, Rejected
+    admin_remarks TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES users (id)
+);
+
+-- Feature 7: Mess Menus
+CREATE TABLE IF NOT EXISTS mess_menus (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day_of_week TEXT NOT NULL, -- Monday, Tuesday, etc.
+    meal_type TEXT NOT NULL,   -- Breakfast, Lunch, Snacks, Dinner
+    menu_items TEXT NOT NULL,  -- Description of food items
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(day_of_week, meal_type)
+);
+
+-- Feature 7: Meal Feedback & Ratings
+CREATE TABLE IF NOT EXISTS meal_ratings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL,
+    menu_id INTEGER NOT NULL,
+    rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+    review TEXT,
+    date TEXT NOT NULL, -- Date the meal was served/rated
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES users (id),
+    FOREIGN KEY (menu_id) REFERENCES mess_menus (id),
+    UNIQUE(student_id, menu_id, date) -- One rating per student per specific meal item/date
+);

@@ -1,0 +1,307 @@
+# Below is a **complete, self‑contained pytest suite** that exercises the two blueprints (`leave_bp` and `mess_bp`) you posted.  
+# It covers:
+
+# * **Happy‑path scenarios** – successful form submissions, rating submissions, admin actions, etc.  
+# * **Invalid‑input scenarios** – missing fields, bad dates, out‑of‑range ratings, duplicate entries, etc.  
+# * **Unauthorized‑access scenarios** – 401/403 style redirects when a user is not logged‑in or does not have the required role.  
+
+# The suite uses an **in‑memory SQLite database**, creates the required tables on‑the‑fly, and provides a tiny `User` model that works with Flask‑Login’s `login_user`.  
+# All fixtures are scoped to the function level so each test runs against a clean DB.
+
+# ```python
+# tests/test_leave_and_mess.py
+import json
+import sqlite3
+from datetime import date, timedelta
+
+import pytest
+from flask import Flask, g, session, url_for
+from flask_login import LoginManager, UserMixin, login_user, logout_user
+
+# ----------------------------------------------------------------------
+# Fixtures – create a minimal Flask app, register the blueprints and
+# initialise an in‑memory SQLite DB that matches the schema you posted.
+# ----------------------------------------------------------------------
+@pytest.fixture
+def app():
+    """Create and configure a Flask app for the tests."""
+    app = Flask(__name__)
+    app.config.update(
+        TESTING=True,
+        SECRET_KEY="test-secret",
+        DATABASE=":memory:",
+    )
+
+    # ------------------------------------------------------------------
+    # Minimal DB helper (mirrors the `db.get_db()` you used in the blueprints)
+    # ------------------------------------------------------------------
+    def get_db():
+        if "db" not in g:
+            g.db = sqlite3.connect(app.config["DATABASE"])
+            g.db.row_factory = sqlite3.Row
+        return g.db
+
+    @app.teardown_appcontext
+    def close_db(exc):
+        db = g.pop("db", None)
+        if db is not None:
+            db.close()
+
+    app.db = get_db  # expose for the blueprints (they import `from app import db`)
+
+    # ------------------------------------------------------------------
+    # Flask‑Login setup (very small User model)
+    # ------------------------------------------------------------------
+    login_manager = LoginManager()
+    login_manager.init_app(app)
+
+    class User(UserMixin):
+        def __init__(self, id_, is_admin=False, is_student=False):
+            self.id = id_
+            self.is_admin = is_admin
+            self.is_student = is_student
+            self.is_authenticated = True
+
+    # simple in‑memory “user store”
+    users = {
+        1: User(1, is_admin=False, is_student=True),   # a student
+        2: User(2, is_admin=True,  is_student=False),  # an admin
+        3: User(3, is_admin=False, is_student=False),  # a generic logged‑in user
+    }
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        return users.get(int(user_id))
+
+    # ------------------------------------------------------------------
+    # Register the blueprints (import after the app has the `db` attribute)
+    # ------------------------------------------------------------------
+    # NOTE: the blueprints expect `from app import db` – we monkey‑patch that
+    # import here so they can find the helper we just created.
+    import importlib, types, sys
+
+    # create a dummy module called ``app`` that holds the `db` function
+    dummy_app_mod = types.ModuleType("app")
+    dummy_app_mod.db = types.SimpleNamespace(get_db=get_db)
+    sys.modules["app"] = dummy_app_mod
+
+    # now import the blueprints (they will see the dummy ``app`` module)
+    from leave_bp import leave_bp  # type: ignore
+    from mess_bp import mess_bp   # type: ignore
+
+    app.register_blueprint(leave_bp, url_prefix="/leave")
+    app.register_blueprint(mess_bp, url_prefix="/mess")
+
+    # ------------------------------------------------------------------
+    # Create the DB schema
+    # ------------------------------------------------------------------
+    with app.app_context():
+        conn = get_db()
+        cur = conn.cursor()
+        # leave_requests
+        cur.execute(
+            """
+            CREATE TABLE leave_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                from_date TEXT NOT NULL,
+                to_date TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Pending',
+                admin_remarks TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (student_id) REFERENCES users (id)
+            );
+            """
+        )
+        # mess_menus
+        cur.execute(
+            """
+            CREATE TABLE mess_menus (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                day_of_week TEXT NOT NULL,
+                meal_type TEXT NOT NULL,
+                menu_items TEXT NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(day_of_week, meal_type)
+            );
+            """
+        )
+        # meal_ratings
+        cur.execute(
+            """
+            CREATE TABLE meal_ratings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                menu_id INTEGER NOT NULL,
+                rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+                review TEXT,
+                date TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (student_id) REFERENCES users (id),
+                FOREIGN KEY (menu_id) REFERENCES mess_menus (id),
+                UNIQUE(student_id, menu_id, date)
+            );
+            """
+        )
+        conn.commit()
+
+    yield app
+
+    # ------------------------------------------------------------------
+    # Cleanup – remove the dummy ``app`` module so other test suites are not polluted
+    # ------------------------------------------------------------------
+    del sys.modules["app"]
+
+
+@pytest.fixture
+def client(app):
+    """Flask test client."""
+    return app.test_client()
+
+
+# ----------------------------------------------------------------------
+# Helper – log a user in for the duration of a request
+# ----------------------------------------------------------------------
+def login(client, user_id):
+    """Utility that logs a user in by using Flask‑Login's session key."""
+    with client.session_transaction() as sess:
+        sess["_user_id"] = str(user_id)
+
+
+def logout(client):
+    with client.session_transaction() as sess:
+        sess.pop("_user_id", None)
+
+
+# ----------------------------------------------------------------------
+# ---------- LEAVE BLUEPRINT TESTS ----------
+# ----------------------------------------------------------------------
+class TestLeaveBlueprint:
+    # ----- Happy path: submit a valid leave request -----
+    def test_submit_leave_happy(self, client):
+        login(client, 1)  # student
+
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        day_after = (date.today() + timedelta(days=2)).isoformat()
+
+        resp = client.post(
+            "/leave/submit",
+            data={
+                "from_date": tomorrow,
+                "to_date": day_after,
+                "reason": "Family function",
+            },
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        assert b"Leave request submitted" in resp.data
+
+        # Verify row in DB
+        db = client.application.db()
+        row = db.execute(
+            "SELECT * FROM leave_requests WHERE student_id = 1"
+        ).fetchone()
+        assert row is not None
+        assert row["from_date"] == tomorrow
+        assert row["status"] == "Pending"
+
+    # ----- Invalid input: missing fields -----
+    @pytest.mark.parametrize(
+        "payload, message",
+        [
+            ({}, b"All fields are required"),
+            ({"from_date": "2025-01-01", "to_date": "2025-01-02"}, b"All fields are required"),
+            ({"from_date": "bad", "to_date": "2025-01-02", "reason": "x"}, b"Invalid date format"),
+        ],
+    )
+    def test_submit_leave_invalid_missing_or_bad(self, client, payload, message):
+        login(client, 1)  # student
+        resp = client.post("/leave/submit", data=payload, follow_redirects=True)
+        assert resp.status_code == 200
+        assert message in resp.data
+
+    # ----- Invalid input: past from_date / to_date before from_date -----
+    def test_submit_leave_invalid_date_logic(self, client):
+        login(client, 1)
+        past = (date.today() - timedelta(days=1)).isoformat()
+        future = (date.today() + timedelta(days=2)).isoformat()
+        resp = client.post(
+            "/leave/submit",
+            data={"from_date": past, "to_date": future, "reason": "x"},
+            follow_redirects=True,
+        )
+        assert b"From date cannot be in the past" in resp.data
+
+        # to_date earlier than from_date
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        resp = client.post(
+            "/leave/submit",
+            data={"from_date": tomorrow, "to_date": past, "reason": "x"},
+            follow_redirects=True,
+        )
+        assert b"To date must be on or after from date" in resp.data
+
+    # ----- Overlapping request detection -----
+    def test_submit_leave_overlapping(self, client):
+        login(client, 1)
+        # First request – will be inserted directly via DB for speed
+        db = client.application.db()
+        db.execute(
+            """
+            INSERT INTO leave_requests (student_id, from_date, to_date, reason, status)
+            VALUES (1, '2099-01-01', '2099-01-05', 'first', 'Pending')
+            """
+        )
+        db.commit()
+
+        # Attempt overlapping request
+        resp = client.post(
+            "/leave/submit",
+            data={
+                "from_date": "2099-01-03",
+                "to_date": "2099-01-07",
+                "reason": "second",
+            },
+            follow_redirects=True,
+        )
+        assert b"You have an overlapping leave request" in resp.data
+
+    # ----- Unauthorized access – student route without login -----
+    def test_submit_leave_unauthenticated(self, client):
+        resp = client.get("/leave/submit", follow_redirects=False)
+        # Flask‑Login redirects to the login view (302).  We treat that as 401‑style.
+        assert resp.status_code == 302
+        assert "/login" in resp.headers["Location"] or resp.headers["Location"].endswith(
+            "/leave/submit"
+        )
+
+    # ----- Unauthorized access – student trying admin route -----
+    def test_admin_leave_requests_not_student(self, client):
+        login(client, 1)  # student, not admin
+        resp = client.get("/leave/admin/requests", follow_redirects=True)
+        # admin_required flashes and redirects back to leave.index (which doesn't exist)
+        # So we just check that the flash message appears.
+        assert b"Admin access required" in resp.data
+
+    # ----- Admin can view all requests -----
+    def test_admin_leave_requests_happy(self, client):
+        login(client, 2)  # admin
+        # Insert a dummy request
+        db = client.application.db()
+        db.execute(
+            """
+            INSERT INTO leave_requests (student_id, from_date, to_date, reason, status)
+            VALUES (1, '2099-01-01', '2099-01-02', 'test', 'Pending')
+            """
+        )
+        db.commit()
+        resp = client.get("/leave/admin/requests")
+        assert resp.status_code == 200
+        assert b"test" in resp.data
+
+    # ----- Admin update request – approve happy path -----
+    def test_admin_update_approve_happy(self, client):
+        login(client, 2)  # admin
+        db = client.application.db()
+        cur

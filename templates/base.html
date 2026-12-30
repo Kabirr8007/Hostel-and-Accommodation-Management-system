@@ -14,12 +14,20 @@
             <a href="{{ url_for('dashboard.dashboard') }}">Dashboard</a>
             <a href="{{ url_for('rooms.rooms') }}">Rooms</a>
             <a href="{{ url_for('complaints.complaints') }}">Complaints</a>
+            <a href="{{ url_for('mess.view_menu') }}">Mess Menu</a>
+            {% if session.role in ['student','user'] %}
+            <a href="{{ url_for('leave.submit_leave') }}">Leave Request</a>
+            <a href="{{ url_for('leave.student_requests') }}">My Leave</a>
+            {% endif %}
             <a href="{{ url_for('users.profile') }}">Profile</a>
             {% if session.role in ['admin', 'warden'] %}
             <a href="{{ url_for('rooms.new_room') }}">Add Room</a>
             {% endif %}
             {% if session.role == 'admin' %}
             <a href="{{ url_for('users.admin_users') }}">Manage Users</a>
+            <a href="{{ url_for('leave.admin_leave_requests') }}">Leave Requests</a>
+            <a href="{{ url_for('mess.edit_menu') }}">Edit Mess Menu</a>
+            <a href="{{ url_for('mess.admin_feedback') }}">Mess Feedback</a>
             {% endif %}
             <a href="{{ url_for('auth.logout') }}">Logout</a>
             {% else %}

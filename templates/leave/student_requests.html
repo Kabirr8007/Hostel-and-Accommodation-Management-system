@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}My Leave Requests{% endblock %}
+{% block content %}
+<div class="container">
+    <h1>My Leave Requests</h1>
+    <p><a class="button-link" href="{{ url_for('leave.submit_leave') }}">New Request</a></p>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Remarks</th><th>Submitted</th></tr></thead>
+        <tbody>
+        {% for request in requests %}
+        <tr><td>{{ request.from_date }}</td><td>{{ request.to_date }}</td><td>{{ request.reason }}</td><td>{{ request.status }}</td><td>{{ request.admin_remarks or '-' }}</td><td>{{ request.created_at }}</td></tr>
+        {% else %}<tr><td colspan="6">No leave requests submitted.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

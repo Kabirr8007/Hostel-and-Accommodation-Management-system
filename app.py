@@ -7,6 +7,8 @@ from db import close_db, init_db, seed_dummy_data
 from routes.auth import auth_bp
 from routes.complaints import complaints_bp
 from routes.dashboard import dashboard_bp
+from routes.leave_bp import leave_bp
+from routes.mess_bp import mess_bp
 from routes.rooms import rooms_bp
 from routes.users import users_bp
 
@@ -27,6 +29,8 @@ def create_app(test_config=None):
     app.register_blueprint(rooms_bp)
     app.register_blueprint(complaints_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(leave_bp)
+    app.register_blueprint(mess_bp)
 
     @app.route('/')
     def home():

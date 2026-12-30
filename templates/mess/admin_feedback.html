@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Mess Feedback{% endblock %}
+{% block content %}
+<div class="container dashboard-container">
+    <h1>Mess Feedback & Ratings</h1>
+    <h2>Average Ratings</h2>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Day</th><th>Meal</th><th>Average</th><th>Ratings</th></tr></thead>
+        <tbody>{% for item in aggregates %}<tr><td>{{ item.day_of_week }}</td><td>{{ item.meal_type }}</td><td>{{ item.average_rating }}</td><td>{{ item.rating_count }}</td></tr>{% else %}<tr><td colspan="4">No ratings yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <h2>Student Feedback</h2>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Student</th><th>Day</th><th>Meal</th><th>Date</th><th>Rating</th><th>Review</th><th>Submitted</th></tr></thead>
+        <tbody>{% for row in ratings %}<tr><td>{{ row.student_username }}</td><td>{{ row.day_of_week }}</td><td>{{ row.meal_type }}</td><td>{{ row.date }}</td><td>{{ row.rating }}/5</td><td>{{ row.review or '-' }}</td><td>{{ row.created_at }}</td></tr>{% else %}<tr><td colspan="7">No feedback yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</div>
+{% endblock %}

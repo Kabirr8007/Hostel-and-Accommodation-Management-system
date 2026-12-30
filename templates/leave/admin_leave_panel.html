@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Leave Requests{% endblock %}
+{% block content %}
+<div class="container dashboard-container">
+    <h1>Leave / Outpass Requests</h1>
+    <div class="table-wrapper"><table>
+        <thead><tr><th>Student</th><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for request in requests %}
+        <tr>
+            <td>{{ request.student_username }}</td><td>{{ request.from_date }}</td><td>{{ request.to_date }}</td><td>{{ request.reason }}</td><td>{{ request.status }}</td><td>{{ request.created_at }}</td>
+            <td>{% if request.status == 'Pending' %}
+                <form method="post" action="{{ url_for('leave.update_request', req_id=request.id) }}">
+                    <input type="text" name="admin_remarks" placeholder="Remarks (optional)">
+                    <button type="submit" name="action" value="approve">Approve</button>
+                    <button class="danger-button" type="submit" name="action" value="reject">Reject</button>
+                </form>
+            {% else %}{{ request.admin_remarks or 'Processed' }}{% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="7">No leave requests.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}
